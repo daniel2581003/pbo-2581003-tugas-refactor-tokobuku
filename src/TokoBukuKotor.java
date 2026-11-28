@@ -1,79 +1,10 @@
 import java.util.ArrayList;
-
-// =====================================================================
-// TokoBukuKotor.java — program ini BERJALAN BENAR, tapi desainnya buruk.
-// Tugas Anda: refactor sampai memenuhi SOLID, dengan keluaran yang
-// SAMA PERSIS seperti sebelum di-refactor.
-// =====================================================================
-
-interface Produk {
-    String getJudul();
-    String getPenulis();
-    int getHarga();
-    int getBeratGram();      // hanya masuk akal untuk buku cetak
-    String linkUnduh();      // hanya masuk akal untuk buku digital & audio
-    int getDurasiMenit();    // hanya masuk akal untuk buku audio
-}
-
-class Buku implements Produk {
-    String jenis;            // "CETAK", "DIGITAL", atau "AUDIO"
-    String judul;
-    String penulis;
-    int harga;
-    int beratGram;
-    double ukuranMB;
-    int durasiMenit;
-
-    Buku(String jenis, String judul, String penulis, int harga,
-         int beratGram, double ukuranMB, int durasiMenit) {
-        this.jenis = jenis;
-        this.judul = judul;
-        this.penulis = penulis;
-        this.harga = harga;
-        this.beratGram = beratGram;
-        this.ukuranMB = ukuranMB;
-        this.durasiMenit = durasiMenit;
-    }
-
-    public String getJudul() {
-        return judul;
-    }
-
-    public String getPenulis() {
-        return penulis;
-    }
-
-    public int getHarga() {
-        return harga;
-    }
-
-    public int getBeratGram() {
-        if (!jenis.equals("CETAK")) {
-            throw new UnsupportedOperationException(judul + " tidak punya berat");
-        }
-        return beratGram;
-    }
-
-    public String linkUnduh() {
-        String slug = judul.toLowerCase().replace(' ', '-');
-        if (jenis.equals("DIGITAL")) {
-            return "https://toko.buku/ebook/" + slug;
-        } else if (jenis.equals("AUDIO")) {
-            return "https://toko.buku/audio/" + slug;
-        }
-        throw new UnsupportedOperationException(judul + " tidak bisa diunduh");
-    }
-
-    public int getDurasiMenit() {
-        if (!jenis.equals("AUDIO")) {
-            throw new UnsupportedOperationException(judul + " bukan buku audio");
-        }
-        return durasiMenit;
-    }
-}
+import java.util.List;
 
 class Toko {
-    ArrayList<Buku> keranjang = new ArrayList<>();
+    private final List<Produk> semua = new ArrayList<>();
+    private final List<DapatDikirim> dikirim = new ArrayList<>();
+    private final List<DapatDiunduh> diunduh = new ArrayList<>();
     private final PenyimpanRiwayat riwayat;
     private final PengirimNotifikasi notifikasi;
 
@@ -82,90 +13,57 @@ class Toko {
         this.notifikasi = notifikasi;
     }
 
-    void tambah(Buku buku) {
-        keranjang.add(buku);
+    <T extends Produk & DapatDikirim> void tambahDikirim(T p) {
+        semua.add(p);
+        dikirim.add(p);
     }
 
-    int hitungOngkir(Buku b) {
-        int kelipatan = (b.getBeratGram() + 499) / 500;
-        return kelipatan * 5000;
-    }
-
-    int hargaAkhir(Buku b) {
-        switch (b.jenis) {
-            case "CETAK":
-                return b.getHarga() + hitungOngkir(b);
-            case "DIGITAL":
-                return b.getHarga() * 80 / 100;
-            case "AUDIO":
-                return b.getHarga() * 90 / 100;
-            default:
-                return b.getHarga();
-        }
-    }
-
-    String keterangan(Buku b) {
-        switch (b.jenis) {
-            case "CETAK":
-                return b.getBeratGram() + " gram, ongkir " + formatRupiah(hitungOngkir(b));
-            case "DIGITAL":
-                return b.ukuranMB + " MB, diskon 20%";
-            case "AUDIO":
-                return b.getDurasiMenit() + " menit, diskon 10%";
-            default:
-                return "-";
-        }
+    <T extends Produk & DapatDiunduh> void tambahDiunduh(T p) {
+        semua.add(p);
+        diunduh.add(p);
     }
 
     void checkout(String pelanggan, String alamatEmail, MetodeBayar metode) {
         System.out.println("================ STRUK =================");
         System.out.println("Pelanggan : " + pelanggan);
         int total = 0;
-        for (Buku b : keranjang) {
-            System.out.println(b.getJudul() + " (" + b.getPenulis() + ")");
-            System.out.println("  Harga       : " + formatRupiah(b.getHarga()));
-            System.out.println("  Keterangan  : " + keterangan(b));
-            System.out.println("  Harga akhir : " + formatRupiah(hargaAkhir(b)));
-            total += hargaAkhir(b);
+        for (Produk p : semua) {
+            System.out.println(p.getJudul() + " (" + p.getPenulis() + ")");
+            System.out.println("  Harga       : " + Rupiah.format(p.getHarga()));
+            System.out.println("  Keterangan  : " + p.keterangan());
+            System.out.println("  Harga akhir : " + Rupiah.format(p.hargaAkhir()));
+            total += p.hargaAkhir();
         }
         int bayar = metode.totalBayar(total);
         System.out.println("-----------------------------------------");
-        System.out.println("Total belanja : " + formatRupiah(total));
+        System.out.println("Total belanja : " + Rupiah.format(total));
         System.out.println("Metode bayar  : " + metode.nama());
-        System.out.println("Total bayar   : " + formatRupiah(bayar));
+        System.out.println("Total bayar   : " + Rupiah.format(bayar));
 
         int totalBerat = 0;
-        for (Buku b : keranjang) {
-            if (b.jenis.equals("CETAK")) {
-                totalBerat += b.getBeratGram();
-            }
+        for (DapatDikirim d : dikirim) {
+            totalBerat += d.getBeratGram();
         }
         System.out.println("Berat kiriman : " + totalBerat + " gram");
 
         System.out.println("-------------- LINK UNDUH ---------------");
-        for (Buku b : keranjang) {
-            if (!b.jenis.equals("CETAK")) {
-                System.out.println(b.linkUnduh());
-            }
+        for (DapatDiunduh d : diunduh) {
+            System.out.println(d.linkUnduh());
         }
         System.out.println("-----------------------------------------");
 
-        riwayat.simpan(pelanggan + ";" + keranjang.size() + " buku;" + formatRupiah(bayar));
-        notifikasi.kirim(alamatEmail, "Terima kasih " + pelanggan + ", total bayar " + formatRupiah(bayar));
-    }
-
-    String formatRupiah(int angka) {
-        return String.format("Rp%,d", angka).replace(',', '.');
+        riwayat.simpan(pelanggan + ";" + semua.size() + " buku;" + Rupiah.format(bayar));
+        notifikasi.kirim(alamatEmail, "Terima kasih " + pelanggan + ", total bayar " + Rupiah.format(bayar));
     }
 }
 
 public class TokoBukuKotor {
     public static void main(String[] args) {
         Toko toko = new Toko(new FileRiwayat(), new EmailSender());
-        toko.tambah(new Buku("CETAK", "Pemrograman Java", "John Doe", 120000, 750, 0, 0));
-        toko.tambah(new Buku("CETAK", "Algoritma Dasar", "Jane Smith", 95000, 400, 0, 0));
-        toko.tambah(new Buku("DIGITAL", "Belajar OOP", "Ani Wijaya", 80000, 0, 12.5, 0));
-        toko.tambah(new Buku("AUDIO", "Kisah Programmer", "Budi Santoso", 60000, 0, 0, 240));
+        toko.tambahDikirim(new BukuCetak("Pemrograman Java", "John Doe", 120000, 750));
+        toko.tambahDikirim(new BukuCetak("Algoritma Dasar", "Jane Smith", 95000, 400));
+        toko.tambahDiunduh(new BukuDigital("Belajar OOP", "Ani Wijaya", 80000, 12.5));
+        toko.tambahDiunduh(new BukuAudio("Kisah Programmer", "Budi Santoso", 60000, 240));
         toko.checkout("Sari", "sari@mail.com", new EWallet());
     }
 }
