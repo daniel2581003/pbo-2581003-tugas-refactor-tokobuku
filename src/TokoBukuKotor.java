@@ -72,22 +72,15 @@ class Buku implements Produk {
     }
 }
 
-class EmailSender {
-    void kirim(String alamat, String isi) {
-        System.out.println("[EMAIL " + alamat + "] " + isi);
-    }
-}
-
-class FileRiwayat {
-    void simpan(String baris) {
-        System.out.println("[FILE riwayat.txt] " + baris);
-    }
-}
-
 class Toko {
     ArrayList<Buku> keranjang = new ArrayList<>();
-    EmailSender email = new EmailSender();
-    FileRiwayat riwayat = new FileRiwayat();
+    private final PenyimpanRiwayat riwayat;
+    private final PengirimNotifikasi notifikasi;
+
+    Toko(PenyimpanRiwayat riwayat, PengirimNotifikasi notifikasi) {
+        this.riwayat = riwayat;
+        this.notifikasi = notifikasi;
+    }
 
     void tambah(Buku buku) {
         keranjang.add(buku);
@@ -180,7 +173,7 @@ class Toko {
         System.out.println("-----------------------------------------");
 
         riwayat.simpan(pelanggan + ";" + keranjang.size() + " buku;" + formatRupiah(bayar));
-        email.kirim(alamatEmail, "Terima kasih " + pelanggan + ", total bayar " + formatRupiah(bayar));
+        notifikasi.kirim(alamatEmail, "Terima kasih " + pelanggan + ", total bayar " + formatRupiah(bayar));
     }
 
     String formatRupiah(int angka) {
@@ -190,7 +183,7 @@ class Toko {
 
 public class TokoBukuKotor {
     public static void main(String[] args) {
-        Toko toko = new Toko();
+        Toko toko = new Toko(new FileRiwayat(), new EmailSender());
         toko.tambah(new Buku("CETAK", "Pemrograman Java", "John Doe", 120000, 750, 0, 0));
         toko.tambah(new Buku("CETAK", "Algoritma Dasar", "Jane Smith", 95000, 400, 0, 0));
         toko.tambah(new Buku("DIGITAL", "Belajar OOP", "Ani Wijaya", 80000, 0, 12.5, 0));
